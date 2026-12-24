@@ -863,6 +863,9 @@
     el.webcamVideo.srcObject = null;
     el.webcamCaptureBtn.disabled = true;
     document.body.classList.remove('modal-open');
+    if (IS_STREAMLIT && typeof BRIDGE.stopViewportTracking === 'function') {
+      BRIDGE.stopViewportTracking();
+    }
   }
 
   function closeWebcam() {
@@ -880,9 +883,11 @@
       return;
     }
     if (el.webcamDialog.open) return;
-    if (IS_STREAMLIT && typeof BRIDGE.scrollToTop === 'function') BRIDGE.scrollToTop();
 
     releaseWebcam();
+    if (IS_STREAMLIT && typeof BRIDGE.startViewportTracking === 'function') {
+      BRIDGE.startViewportTracking();
+    }
     const token = state.webcamToken;
     el.webcamMessage.hidden = true;
     el.webcamMessage.innerHTML = '';

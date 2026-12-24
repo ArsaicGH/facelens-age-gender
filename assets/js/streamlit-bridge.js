@@ -50,6 +50,7 @@
   function setFrameHeight() {
     if (!ready) return;
     post('streamlit:setFrameHeight', { height: measureHeight() });
+    queueViewportSync();
   }
 
   function apiError(error) {
@@ -112,6 +113,88 @@
     });
   }
 
+  // ---------------------------------------------------------------------
+  // Visible parent viewport (the component runs in a tall iframe, so
+  // position: fixed elements would otherwise anchor to the whole page
+  // instead of the part currently visible in the browser window).
+  // ---------------------------------------------------------------------
+
+  let trackingTimer = 0;
+  let syncQueued = false;
+
+  function computeViewport() {
+    try {
+      const frame = window.frameElement;
+      const pwin = window.parent;
+      if (!frame || !pwin || pwin === window) return null;
+      const rect = frame.getBoundingClientRect();
+      if (!rect || rect.height <= 0) return null;
+      let viewTop = 0;
+      let viewBottom = pwin.innerHeight || 0;
+      const vv = pwin.visualViewport;
+      if (vv && vv.height) {
+        viewTop = vv.offsetTop || 0;
+        viewBottom = viewTop + vv.height;
+      }
+      const top = Math.max(0, viewTop - rect.top);
+      const bottom = Math.min(rect.height, viewBottom - rect.top);
+      if (bottom - top < 80) return null;
+      return { top, height: bottom - top };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function syncViewport() {
+    const root = document.documentElement;
+    if (!root) return;
+    const vp = computeViewport();
+    if (!vp) {
+      root.classList.remove('fl-embedded');
+      return;
+    }
+    root.classList.add('fl-embedded');
+    root.style.setProperty('--fl-vtop', `${vp.top.toFixed(1)}px`);
+    root.style.setProperty('--fl-vh', `${vp.height.toFixed(1)}px`);
+    root.style.setProperty('--fl-vcenter', `${(vp.top + vp.height / 2).toFixed(1)}px`);
+    root.style.setProperty('--fl-vbottom', `${(vp.top + vp.height).toFixed(1)}px`);
+  }
+
+  function queueViewportSync() {
+    if (syncQueued) return;
+    syncQueued = true;
+    window.requestAnimationFrame(() => {
+      syncQueued = false;
+      syncViewport();
+    });
+  }
+
+  function startViewportTracking() {
+    stopViewportTracking();
+    syncViewport();
+    trackingTimer = window.setInterval(syncViewport, 120);
+  }
+
+  function stopViewportTracking() {
+    window.clearInterval(trackingTimer);
+    trackingTimer = 0;
+  }
+
+  function bindParentViewport() {
+    try {
+      const pwin = window.parent;
+      if (!pwin || pwin === window) return;
+      pwin.addEventListener('scroll', queueViewportSync, { capture: true, passive: true });
+      pwin.addEventListener('resize', queueViewportSync, { passive: true });
+      if (pwin.visualViewport) {
+        pwin.visualViewport.addEventListener('resize', queueViewportSync, { passive: true });
+        pwin.visualViewport.addEventListener('scroll', queueViewportSync, { passive: true });
+      }
+    } catch (error) {
+      /* cross-origin embedding: keep the native dialog positioning */
+    }
+  }
+
   const bridge = {
     mode: 'streamlit',
 
@@ -166,6 +249,14 @@
 
     scrollToTop() {
       try {
+        const frame = window.frameElement;
+        if (frame && typeof frame.scrollIntoView === 'function') {
+          frame.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+      } catch (error) {
+        /* ignore */
+      }
+      try {
         window.parent.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (error) {
         /* ignore */
@@ -176,6 +267,10 @@
         /* ignore */
       }
     },
+
+    syncViewport,
+    startViewportTracking,
+    stopViewportTracking,
 
     download(href, filename) {
       const name = filename || 'facelens-annotated.jpg';
@@ -205,7 +300,10 @@
 
   window.FACELENS_BRIDGE = bridge;
   window.addEventListener('message', onMessage);
-  window.addEventListener('resize', () => window.requestAnimationFrame(setFrameHeight));
+  window.addEventListener('resize', () => {
+    queueViewportSync();
+    window.requestAnimationFrame(setFrameHeight);
+  });
 
   if (typeof ResizeObserver !== 'undefined') {
     let scheduled = false;
@@ -226,6 +324,8 @@
   function start() {
     post('streamlit:componentReady', { apiVersion: API_VERSION });
     ready = true;
+    bindParentViewport();
+    syncViewport();
     setFrameHeight();
   }
 

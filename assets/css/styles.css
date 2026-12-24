@@ -2575,6 +2575,39 @@ body.modal-open {
 }
 
 /* --------------------------------------------------------------------------
+   Embedded (Streamlit) viewport
+
+   The page runs inside an iframe as tall as its content, so fixed-position
+   layers must be anchored to the slice of the iframe that is currently
+   visible in the browser window (--fl-* values are kept in sync by
+   assets/js/streamlit-bridge.js).
+   -------------------------------------------------------------------------- */
+
+html.fl-embedded .webcam-dialog {
+  position: fixed;
+  inset: auto;
+  top: var(--fl-vcenter, 50vh);
+  left: 50%;
+  margin: 0;
+  max-height: calc(var(--fl-vh, 100vh) - 32px);
+  transform: translate(-50%, -50%);
+}
+
+html.fl-embedded .webcam-dialog[open] {
+  animation: dialogInEmbedded 0.26s var(--ease) both;
+}
+
+html.fl-embedded .toast {
+  top: calc(var(--fl-vbottom, 100vh) - 26px);
+  bottom: auto;
+  transform: translate(-50%, -100%) translateY(14px);
+}
+
+html.fl-embedded .toast.is-visible {
+  transform: translate(-50%, -100%);
+}
+
+/* --------------------------------------------------------------------------
    Motion
    -------------------------------------------------------------------------- */
 
@@ -2649,6 +2682,17 @@ body.modal-open {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes dialogInEmbedded {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
   }
 }
 
