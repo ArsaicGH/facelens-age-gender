@@ -224,6 +224,25 @@ def _prepare_hf_cache() -> None:
         os.environ["HF_HOME"] = str(fallback)
 
 
+def _drop_file_cache(path: str | None) -> None:
+    """Release the OS page cache for the model file after loading (Linux).
+
+    The weights already live in the ONNX Runtime heap; keeping a second 1.2 GB
+    copy cached in the kernel adds nothing and counts against small container
+    memory budgets (e.g. Streamlit Community Cloud).
+    """
+    if not path or not hasattr(os, "posix_fadvise"):
+        return
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
 def _load_worker() -> None:
     started = time.perf_counter()
     try:
@@ -282,10 +301,17 @@ def _load_worker() -> None:
 
         options = ort.SessionOptions()
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        threads = int(os.getenv("ORT_NUM_THREADS", "0"))
+        threads = int(os.getenv("ORT_NUM_THREADS", "2"))
         if threads > 0:
             options.intra_op_num_threads = threads
         options.inter_op_num_threads = 1
+        options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        # Managed hosts (Streamlit Community Cloud: 2.7 GB RAM) run the model
+        # next to the web server. The CPU memory arena and memory pattern keep
+        # large transient buffers alive after every request, which adds up to
+        # hundreds of MB; releasing them keeps the footprint flat.
+        options.enable_cpu_mem_arena = False
+        options.enable_mem_pattern = False
 
         session = ort.InferenceSession(
             onnx_path,
@@ -312,6 +338,7 @@ def _load_worker() -> None:
         if input_fp16:
             warm = warm.astype(np.float16)
         session.run(None, {input_name: warm})
+        _drop_file_cache(onnx_path)
 
         _state.detector = detector
         _state.session = session
