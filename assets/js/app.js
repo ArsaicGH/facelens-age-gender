@@ -11,6 +11,12 @@
   const API_BASE = String(window.FACELENS_API_BASE || '').replace(/\/+$/, '');
   const apiUrl = (path) => `${API_BASE}${path}`;
 
+  // Optional Streamlit bridge (see assets/js/streamlit-bridge.js). When the
+  // page runs as a Streamlit custom component, requests are relayed through
+  // postMessage instead of HTTP fetch().
+  const BRIDGE = window.FACELENS_BRIDGE || null;
+  const IS_STREAMLIT = Boolean(BRIDGE && BRIDGE.mode === 'streamlit');
+
   const MAX_INPUT_BYTES = 12 * 1024 * 1024;
   const MAX_SIDE = 1600;
   const JPEG_QUALITY = 0.92;
@@ -186,6 +192,10 @@
 
   async function refreshHealth() {
     window.clearTimeout(state.healthTimer);
+    if (IS_STREAMLIT) {
+      applyHealth(BRIDGE.health || { status: 'loading', stage: 'Đang khởi động mô hình AI' });
+      return;
+    }
     try {
       const response = await fetch(apiUrl('/api/health'), {
         headers: { Accept: 'application/json' },
@@ -364,7 +374,8 @@
   async function selectSample(sampleFile) {
     const seq = ++state.selectionSeq;
     try {
-      const response = await fetch(`/samples/${encodeURIComponent(sampleFile)}`, {
+      const sampleBase = IS_STREAMLIT ? 'samples' : '/samples';
+      const response = await fetch(`${sampleBase}/${encodeURIComponent(sampleFile)}`, {
         cache: 'force-cache',
       });
       if (!response.ok) throw new Error('sample_failed');
@@ -531,6 +542,36 @@
     announce('Đang phân tích ảnh.');
   }
 
+  async function requestAnalysis(signal) {
+    if (IS_STREAMLIT) {
+      return BRIDGE.analyze(state.file, signal);
+    }
+    const form = new FormData();
+    form.append('file', state.file, state.file.name || 'image.jpg');
+    const response = await fetch(apiUrl('/api/analyze'), {
+      method: 'POST',
+      body: form,
+      signal,
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      payload = null;
+    }
+    if (!response.ok) {
+      const detail = payload && payload.error ? payload.error : {};
+      throw new ApiError(
+        detail.message || 'Máy chủ chưa xử lý được ảnh này. Hãy thử lại.',
+        detail.code || 'http_error',
+        response.status
+      );
+    }
+    return payload;
+  }
+
   async function analyzeCurrent() {
     if (!state.file) return;
     abortActiveRequest();
@@ -548,31 +589,9 @@
     }, REQUEST_TIMEOUT_MS);
 
     beginLoading(state.previewUrl);
-    const form = new FormData();
-    form.append('file', state.file, state.file.name || 'image.jpg');
 
     try {
-      const response = await fetch(apiUrl('/api/analyze'), {
-        method: 'POST',
-        body: form,
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-      });
-      let payload = null;
-      try {
-        payload = await response.json();
-      } catch (error) {
-        payload = null;
-      }
-      if (!response.ok) {
-        const detail = payload && payload.error ? payload.error : {};
-        throw new ApiError(
-          detail.message || 'Máy chủ chưa xử lý được ảnh này. Hãy thử lại.',
-          detail.code || 'http_error',
-          response.status
-        );
-      }
+      const payload = await requestAnalysis(controller.signal);
       if (!payload || !Array.isArray(payload.faces)) {
         throw new ApiError('Phản hồi từ máy chủ không hợp lệ. Hãy thử lại.', 'bad_response', 502);
       }
@@ -604,13 +623,17 @@
       clearLoadingTimers();
       if (state.controller === controller) state.controller = null;
       state.status = 'error';
+      const normalized =
+        error && error.facelensApiError
+          ? new ApiError(error.message, error.code, error.status)
+          : error;
       const described = timedOut
         ? {
             title: 'Phân tích quá lâu',
             text: 'Máy chủ chưa trả kết quả sau hơn 4 phút. Hãy thử lại với ảnh nhỏ hơn, hoặc đợi mô hình khởi động xong rồi phân tích lại.',
             canRetry: true,
           }
-        : describeError(error);
+        : describeError(normalized);
       renderError(described);
       announce(`${described.title}. ${described.text}`);
     }
@@ -621,7 +644,7 @@
       if (error.code === 'model_timeout') {
         return {
           title: 'Mô hình AI khởi động quá lâu',
-          text: 'Máy chủ chưa nạp xong mô hình trong thời gian cho phép. Hãy thử lại sau ít phút; nếu tình trạng kéo dài, trang Hugging Face Space có thể đang khởi động lại.',
+          text: 'Máy chủ chưa nạp xong mô hình trong thời gian cho phép. Hãy thử lại sau ít phút; nếu tình trạng kéo dài, máy chủ có thể đang khởi động lại.',
           canRetry: true,
         };
       }
@@ -857,6 +880,7 @@
       return;
     }
     if (el.webcamDialog.open) return;
+    if (IS_STREAMLIT && typeof BRIDGE.scrollToTop === 'function') BRIDGE.scrollToTop();
 
     releaseWebcam();
     const token = state.webcamToken;
@@ -1073,6 +1097,12 @@
     document.addEventListener('paste', onPaste);
 
     el.resultBody.addEventListener('click', (event) => {
+      const link = event.target.closest('a[download]');
+      if (link && IS_STREAMLIT && typeof BRIDGE.download === 'function') {
+        event.preventDefault();
+        BRIDGE.download(link.getAttribute('href'), link.getAttribute('download') || 'facelens-annotated.jpg');
+        return;
+      }
       const button = event.target.closest('[data-action]');
       if (!button) return;
       const action = button.dataset.action;
@@ -1091,7 +1121,10 @@
     el.webcamDialog.addEventListener('click', (event) => {
       if (event.target === el.webcamDialog) closeWebcam();
     });
-    window.addEventListener('pagehide', releaseWebcam);
+  window.addEventListener('facelens:health', (event) => {
+    if (IS_STREAMLIT && event.detail) applyHealth(event.detail);
+  });
+  window.addEventListener('pagehide', releaseWebcam);
   }
 
   bindEvents();
