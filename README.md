@@ -1,29 +1,33 @@
 # FaceLens — đoán tuổi & giới tính từ khuôn mặt
 
 > **Lab 01 · AI System Design** — Nguyễn Hoàng, lớp 10E1  
-> Ứng dụng web miễn phí, minh bạch và có trách nhiệm: tải ảnh lên, xem từng khuôn mặt được phát hiện cùng **ước lượng tuổi** và **dự đoán giới tính**.
+> Ứng dụng web miễn phí, minh bạch và có trách nhiệm: tải ảnh lên hoặc chụp webcam, xem từng khuôn mặt được phát hiện cùng **ước lượng tuổi** và **dự đoán giới tính**.
 
-**Demo trực tiếp:** https://arsaic-facelens.hf.space  
-**Hugging Face Space:** https://huggingface.co/spaces/Arsaic/facelens  
+**Mở ứng dụng (không cần cài đặt):** https://facelens.streamlit.app/  
+**Trang giới thiệu (Hugging Face Static Space):** https://huggingface.co/spaces/Arsaic/facelens  
 **Mã nguồn:** https://github.com/ArsaicGH/facelens-age-gender
 
-![Giao diện FaceLens](docs/screenshots/hero.png)
+![Giao diện FaceLens khi phân tích ảnh mẫu](docs/screenshots/hero.png)
 
 ## Điểm nổi bật
 
 - **Phát hiện khuôn mặt trước, dự đoán sau.** YuNet tìm từng khuôn mặt; nếu ảnh không có khuôn mặt, app dừng và báo rõ, **không đoán bừa trên toàn ảnh**.
-- **Mô hình mạnh, không huấn luyện lại.** Dùng sẵn [FaceAge ClientScan](https://huggingface.co/TrungTran/faceage_ClientScan) — DINOv3-ViT-L/16 (~307M tham số) với đầu CORAL cho tuổi và softmax 2 lớp cho giới tính — chạy ONNX Runtime trên CPU.
+- **Mô hình mạnh, không huấn luyện lại.** Dùng sẵn [FaceAge ClientScan](https://huggingface.co/TrungTran/faceage_ClientScan) — DINOv3-ViT-L/16 (~307M tham số) với đầu CORAL cho tuổi và softmax 2 lớp cho giới tính — chạy ONNX Runtime fp32 trên CPU.
 - **Nhiều khuôn mặt trong một ảnh.** Vẽ khung, đánh số, ghi nhãn tiếng Việt cho tối đa 6 khuôn mặt và trả về kết quả riêng cho từng khuôn mặt.
 - **Nhiều cách đưa ảnh vào.** Kéo thả, chọn tệp, dán `Ctrl+V`, chụp webcam hoặc bấm ảnh mẫu. Ảnh được thu nhỏ an toàn phía trình duyệt (tối đa 1600 px, JPEG) trước khi gửi.
 - **Trung thực khi trình bày.** Tuổi là ước lượng (không gắn “% tin cậy” giả tạo). Phần trăm tin cậy chỉ dùng cho giới tính và phát hiện khuôn mặt; nếu xác suất giới tính < 65%, app ghi rõ **“chưa chắc chắn”**.
 - **Riêng tư.** Ảnh chỉ xử lý trong bộ nhớ của phiên, không ghi xuống đĩa, không lưu log nội dung ảnh, không gửi bên thứ ba. Không có tài khoản, không quảng cáo, không theo dõi.
 - **Giao diện tự chủ.** HTML/CSS/JS thuần, font Lora + Be Vietnam Pro + JetBrains Mono tự host, không gọi CDN; hỗ trợ bàn phím, trình đọc màn hình và `prefers-reduced-motion`.
+- **Một link công khai cho tất cả.** Bản công khai chạy trên Streamlit Community Cloud: `streamlit_app.py` nhúng nguyên giao diện thành custom component toàn trang và chạy suy luận ngay trong tiến trình Python (không cần API server riêng, không cần cài đặt gì ở người dùng).
 
-## Ảnh chụp màn hình
+## Ảnh chụp màn hình thật
 
-| Ảnh mẫu | Ảnh người dùng chọn |
+| Hình 1 — ảnh mẫu “Chân dung” | Hình 2 — Barack Obama (khoảng 51 tuổi trong ảnh) |
 | --- | --- |
-| _(cập nhật từ app đang chạy)_ | _(cập nhật từ app đang chạy)_ |
+| ![Ảnh mẫu](docs/screenshots/hinh1-trang-chu.png) | ![Obama](docs/screenshots/hinh2-obama.png) |
+| Nam · 99,8% · ≈ 32 tuổi · khung 760×991 px · 1,0 giây | Nam · 100,0% · ≈ 49 tuổi · khung 820×577 px · 0,9 giây (lệch 2 tuổi) |
+
+Hai ảnh được chụp từ bản đang chạy tại https://facelens.streamlit.app/ ngày 24/12/2026 (chỉ ẩn thanh công cụ và huy hiệu của nền tảng Streamlit, không sửa nội dung kết quả).
 
 ## Cách hoạt động
 
@@ -31,15 +35,18 @@
 Ảnh (≤ 12 MB, JPG/PNG/WEBP)
   │  trình duyệt: xoay theo EXIF, thu nhỏ ≤ 1600 px, xuất JPEG
   ▼
-POST /api/analyze  (FastAPI)
+app/inference.py  (chạy trong tiến trình Streamlit hoặc sau FastAPI)
   │  1. Kiểm tra ảnh, giới hạn 60 MP     → Pillow
   │  2. Phát hiện khuôn mặt               → YuNet (OpenCV), ngưỡng 0.6, NMS 0.3
   │  3. Đệm 10% mỗi cạnh, resize 224×224, chuẩn hóa ImageNet
   │  4. FaceAge ClientScan (ONNX, CPU)    → tuổi (CORAL) + giới tính (softmax)
   │  5. Vẽ khung + nhãn tiếng Việt         → Pillow
   ▼
-JSON: faces[], annotated_image (data URL), timing_ms, model
+Kết quả: faces[], annotated_image, timing_ms, model metadata
 ```
+
+- **Bản công khai (Streamlit):** `streamlit_app.py` dựng component từ `index.html` + `assets/` + `samples/`, gọi `app/inference.py` trực tiếp trong cùng tiến trình Python.
+- **Bản FastAPI (tuỳ chọn, chạy local/tự host):** `app/main.py` phục vụ cùng giao diện và JSON API (`/api/health`, `/api/analyze`).
 
 ### Vì sao chọn FaceAge ClientScan?
 
@@ -60,18 +67,20 @@ Chi tiết kỹ thuật đáng chú ý:
 - **Không fallback toàn ảnh.** Ảnh không có khuôn mặt trả về `face_count: 0` và thông báo tiếng Việt rõ ràng.
 - **CORAL:** `age = Σ σ(logit_k)` với 100 ngưỡng; thanh trượt không phải xác suất tuổi nên app không hiển thị phần trăm cho tuổi.
 - **Giới tính:** softmax 2 lớp (0 = Nữ, 1 = Nam) — là dự đoán nhị phân từ đặc điểm khuôn mặt, **không phản ánh bản dạng giới**.
+- **Bộ nhớ phẳng trên container nhỏ:** ONNX Runtime chạy tuần tự, tắt CPU memory arena và memory pattern, mặc định 2 luồng CPU, giải phóng page cache của tệp model sau khi nạp. RAM ổn định ~1,4–1,5 GB thay vì tăng dần, phù hợp giới hạn 2,7 GB của Streamlit Community Cloud; **không đổi model, không đổi tiền xử lý, không đổi kết quả**.
 
 ## Công nghệ
 
 | Lớp | Công cụ |
 | --- | --- |
 | Giao diện | HTML5, CSS3, JavaScript ES2020 thuần (không framework, không bước build) |
-| Backend | Python 3.12+, FastAPI, Uvicorn |
-| Suy luận | ONNX Runtime (CPUExecutionProvider) |
+| Bản công khai | Streamlit 1.69 (custom component toàn trang) trên Streamlit Community Cloud |
+| Backend tuỳ chọn | Python 3.12+, FastAPI, Uvicorn (`app/main.py`) |
+| Suy luận | ONNX Runtime 1.32 (CPUExecutionProvider, fp32) |
 | Thị giác | OpenCV (`FaceDetectorYN` / YuNet 2023mar), Pillow |
 | Mô hình | [TrungTran/faceage_ClientScan](https://huggingface.co/TrungTran/faceage_ClientScan) |
-| Triển khai | Docker trên Hugging Face Spaces (CPU Basic, miễn phí) |
-| Kiểm thử | pytest (unit + integration tuỳ chọn), Playwright Core (E2E tuỳ chọn) |
+| Trang giới thiệu | Hugging Face Static Space `Arsaic/facelens` |
+| Kiểm thử | pytest (unit + integration tuỳ chọn), Playwright Core (E2E trình duyệt) |
 
 ## Chạy local
 
@@ -91,41 +100,48 @@ pip install -r requirements.txt
 Model nằm trong repo có gate trên Hugging Face. Cần đăng nhập và chấp nhận điều khoản truy cập của model trước:
 
 ```bash
-# Lệnh hf có sẵn sau khi cài requirements.txt
-hf auth login
-# sau đó chạy server
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+hf auth login          # token chỉ cần quyền đọc model
+hf download TrungTran/faceage_ClientScan faceage_dino_fp32.onnx --local-dir models
 ```
 
-Mở http://127.0.0.1:8000. Lần khởi động đầu tiên sẽ tải ~1,22 GB vào cache Hugging Face (vài chục giây đến vài phút tuỳ mạng). Các lần sau lấy từ cache.
-
-Nếu đã có sẵn tệp ONNX, có thể trỏ trực tiếp để bỏ qua bước tải:
+Cách 1 — chạy bản công khai (Streamlit) tại http://127.0.0.1:8501:
 
 ```bash
 # PowerShell
-$env:FACEAGE_MODEL_PATH = "D:\models\faceage_dino_fp32.onnx"
-uvicorn app.main:app --port 8000
+$env:FACEAGE_MODEL_PATH = "models\faceage_dino_fp32.onnx"
+streamlit run streamlit_app.py
 ```
+
+Cách 2 — chạy bản FastAPI tại http://127.0.0.1:8000:
+
+```bash
+# PowerShell
+$env:FACEAGE_MODEL_PATH = "models\faceage_dino_fp32.onnx"
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Nếu không đặt `FACEAGE_MODEL_PATH`, app sẽ tải model từ Hugging Face Hub vào cache (dùng `HF_TOKEN` nếu chưa `hf auth login`). Lần khởi động đầu tiên có thể mất vài chục giây đến vài phút tuỳ mạng; các lần sau lấy từ cache.
 
 ### Biến môi trường
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `HF_TOKEN` | — | Token đọc model gated (bắt buộc khi chưa đăng nhập bằng `hf auth login`; trên Space đặt làm Secret) |
+| `HF_TOKEN` | — | Token đọc model gated (bắt buộc khi chưa đăng nhập bằng `hf auth login`; trên Streamlit Cloud đặt trong **Secrets**) |
 | `FACEAGE_MODEL_REPO` | `TrungTran/faceage_ClientScan` | Repo chứa mô hình |
 | `FACEAGE_MODEL_FILE` | `faceage_dino_fp32.onnx` | Tên tệp ONNX |
 | `FACEAGE_MODEL_PATH` | — | Đường dẫn ONNX cục bộ (ưu tiên hơn tải mạng) |
-| `FACELENS_EAGER_LOAD` | `1` | Tải mô hình ngay khi server khởi động |
-| `FACELENS_MAX_UPLOAD_BYTES` | `16777216` | Giới hạn upload phía máy chủ (16 MB) |
+| `FACEAGE_MODEL_LOAD_SECONDS` | `0` | Độ trễ giả lập khi nạp model (chỉ dùng để kiểm thử trạng thái đang tải) |
+| `FACELENS_MAX_UPLOAD_BYTES` | `16777216` | Giới hạn upload phía máy chủ (16 MB, áp dụng cho FastAPI) |
 | `FACELENS_MAX_IMAGE_SIDE` | `1600` | Cạnh dài tối đa khi suy luận |
 | `FACELENS_MAX_FACES` | `6` | Số khuôn mặt tối đa mỗi ảnh |
+| `FACELENS_MIN_FACE_PX` | `24` | Kích thước khuôn mặt tối thiểu (px) |
 | `FACELENS_CROP_PAD` | `0.10` | Tỉ lệ đệm quanh khuôn mặt (không nên đổi) |
 | `FACELENS_DETECT_THRESHOLD` | `0.6` | Ngưỡng điểm phát hiện khuôn mặt |
 | `FACELENS_LOAD_TIMEOUT` | `240` | Thời gian chờ tối đa cho request khi mô hình đang nạp (giây) |
-| `ORT_NUM_THREADS` | `0` (tự động) | Số luồng ONNX Runtime |
+| `ORT_NUM_THREADS` | `2` | Số luồng ONNX Runtime (giữ RAM thấp trên container nhỏ) |
 | `FACELENS_LOG_LEVEL` | `INFO` | Mức log |
 
-## API
+## API (bản FastAPI)
 
 Cùng origin với giao diện; mọi phản hồi lỗi có dạng `{"error": {"code": "...", "message": "..."}}`.
 
@@ -185,8 +201,6 @@ curl -s -F "file=@samples/sample-group.jpg" http://127.0.0.1:8000/api/analyze
 
 Mã lỗi thường gặp: `invalid_image` (400), `empty_file` (400), `file_too_large` (413), `model_unavailable` / `model_access_denied` / `model_download_failed` / `model_timeout` / `model_load_failed` / `detector_missing` (503), `inference_failed` (500).
 
-Các header an toàn được bật sẵn: CSP nghiêm ngặt (không inline script/style, chỉ self + data/blob cho ảnh; `frame-ancestors` chỉ cho phép chính app và Hugging Face để Space nhúng được iframe), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (chỉ camera cho webcam), `Cross-Origin-Opener-Policy`, cache `no-store` cho API. Không đặt `X-Frame-Options` vì header này sẽ chặn trang Hugging Face Space nhúng app.
-
 ## Kiểm thử
 
 ```bash
@@ -197,38 +211,53 @@ pytest -q
 
 # Bao gồm integration test với mô hình thật (cần model đã cache hoặc FACEAGE_MODEL_PATH)
 # PowerShell: $env:FACELENS_RUN_MODEL_TESTS = "1"
-FACELENS_RUN_MODEL_TESTS=1 pytest -q
+FACELENS_RUN_MODEL_TESTS=1 pytest -q      # 29 passed
 ```
 
-E2E trình duyệt (tuỳ chọn, dùng Edge/Chrome cài sẵn qua Playwright Core):
+E2E trình duyệt cho bản FastAPI (tuỳ chọn, dùng Edge/Chrome cài sẵn qua Playwright Core):
 
 ```bash
 npm install
 npm run test:e2e                       # kiểm tra http://127.0.0.1:8000
-BASE_URL=https://arsaic-facelens.hf.space npm run test:e2e
 ```
 
-## Triển khai lên Hugging Face Spaces
+Bản Streamlit đã được kiểm thử thêm bằng Playwright: tải tệp, ảnh mẫu, ảnh nhóm, ảnh không có mặt, xử lý lỗi, bố cục mobile, hộp thoại webcam (camera giả lập) và kiểm tra trực tiếp trên bản live.
 
-1. Tạo Docker Space công khai (ví dụ `Arsaic/facelens`), chọn phần cứng **CPU Basic** miễn phí.
-2. Thêm Secret `HF_TOKEN` trong **Settings → Variables and secrets** (token chỉ cần quyền đọc; tài khoản phải được cấp quyền truy cập model `TrungTran/faceage_ClientScan`). Không commit token vào repo.
-3. Đưa mã nguồn lên Space: `Dockerfile`, `requirements.txt`, `index.html`, `app/`, `assets/`, `samples/`, `models/` và `README.md` có YAML front matter `sdk: docker`, `app_port: 7860` (xem [`space/README.md`](space/README.md)).
-4. Space build image, chạy Uvicorn ở cổng `7860`; container tải mô hình từ Hugging Face Hub vào `/home/user/.cache/huggingface`. Healthcheck gọi `/api/health`.
+## Triển khai
+
+### 1. Ứng dụng chính — Streamlit Community Cloud
+
+- Repository: `ArsaicGH/facelens-age-gender`, nhánh `main`.
+- Main file: `streamlit_app.py` (Streamlit tự cài `requirements.txt`, `packages.txt` và đọc `.streamlit/config.toml`).
+- Secrets: `HF_TOKEN` = token **chỉ có quyền đọc** của tài khoản Hugging Face đã chấp nhận điều khoản model `TrungTran/faceage_ClientScan`. Không bao giờ commit token vào repo.
+- Kết quả: một link công khai https://facelens.streamlit.app/ — mở là dùng, không cài đặt gì.
 
 Ghi chú vận hành:
 
-- Container dùng user không phải root (`uid 1000`), có `libgomp1` cho ONNX Runtime và `libglib2.0-0` cho OpenCV headless.
-- Space miễn phí có thể ngủ sau thời gian không truy cập; lần mở đầu tiên sẽ đánh thức container và có thể mất 1–2 phút để tải mô hình. Giao diện hiển thị trạng thái “Đang khởi động” và tự phân tích khi mô hình sẵn sàng.
-- Nếu đổi sang phần cứng yếu hơn, có thể giảm `FACELENS_MAX_IMAGE_SIDE` hoặc đặt `ORT_NUM_THREADS`.
+- Container Streamlit Community Cloud giới hạn ~2,7 GB RAM và 1 CPU. Model fp32 nặng ~1,22 GB nên `app/inference.py` được cấu hình để RAM phẳng (~1,4–1,5 GB): tắt CPU memory arena, tắt memory pattern, chạy tuần tự, mặc định 2 luồng và giải phóng page cache của tệp model sau khi nạp. Kết quả suy luận không đổi.
+- App có thể ngủ sau thời gian không truy cập; lần mở đầu tiên sẽ đánh thức app và nạp model (khoảng 10–15 giây), giao diện hiển thị trạng thái chờ rồi tự phân tích.
+- Ảnh không được lưu xuống đĩa; mỗi lượt suy luận chỉ giữ ảnh trong bộ nhớ của phiên.
+
+### 2. Trang giới thiệu — Hugging Face Static Space
+
+- `space/` chứa `index.html` (tự chứa, font và CSS nhúng sẵn), `README.md` có YAML front matter `sdk: static`, `preview-1.jpg`, `preview-2.jpg`.
+- Space: https://huggingface.co/spaces/Arsaic/facelens — là **trang giới thiệu tĩnh** và nút dẫn thẳng sang ứng dụng đầy đủ ở Streamlit; Space không tự chạy suy luận vì tài khoản mới chưa đủ điều kiện chạy app Docker trực tiếp trên Spaces.
+- Cập nhật trang: sửa trong `space/` rồi tải lên Space `Arsaic/facelens` (repo_type=`space`).
+
+### 3. Bản FastAPI tự host (tuỳ chọn)
+
+- `uvicorn app.main:app --host 0.0.0.0 --port 7860` sau reverse proxy, hoặc dùng `Dockerfile` có sẵn (`docker build -t facelens . && docker run -p 7860:7860 -e HF_TOKEN=... facelens`).
+- Nếu chạy trên máy RAM hạn chế, giữ `ORT_NUM_THREADS=2` và `FACELENS_MAX_IMAGE_SIDE` hợp lý.
 
 ## Cấu trúc dự án
 
 ```text
 facelens/
+├── streamlit_app.py          # bản công khai trên Streamlit Community Cloud (UI toàn trang + suy luận)
 ├── app/
 │   ├── __init__.py
-│   ├── inference.py          # YuNet + ONNX + CORAL/softmax + vẽ nhãn
-│   └── main.py               # FastAPI, API, header bảo mật, static
+│   ├── inference.py          # YuNet + ONNX + CORAL/softmax + vẽ nhãn + cấu hình RAM thấp
+│   └── main.py               # FastAPI API (tuỳ chọn, chạy local/tự host)
 ├── assets/
 │   ├── css/styles.css        # giao diện “editorial laboratory”
 │   ├── js/app.js             # luồng tải ảnh, webcam, trạng thái, kết quả
@@ -238,12 +267,12 @@ facelens/
 │   └── face_detection_yunet_2023mar.onnx
 ├── samples/                  # 3 ảnh mẫu (Unsplash License)
 ├── scripts/smoke_infer.py    # chạy nhanh inference trên tệp ảnh
-├── space/README.md           # README cho Hugging Face Space (có front matter)
+├── space/                    # HF Static Space giới thiệu FaceLens (index.html + preview + README)
 ├── docs/screenshots/         # ảnh chụp thật từ app đang chạy
 ├── tests/                    # unit, integration, e2e
-├── Dockerfile
-├── requirements.txt
-├── requirements-dev.txt
+├── .streamlit/config.toml    # theme Streamlit + ẩn chi tiết lỗi
+├── .dockerignore / Dockerfile
+├── requirements.txt / requirements-dev.txt / packages.txt
 ├── LICENSE
 └── NOTICE
 ```

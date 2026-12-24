@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FaceLens — đoán tuổi &amp; giới tính từ khuôn mặt</title>
+  <meta name="description" content="FaceLens: ứng dụng web miễn phí ước lượng tuổi và giới tính từ ảnh khuôn mặt. Tải ảnh hoặc chụp webcam, không cần cài đặt.">
+  <style>
+    @font-face { font-family: "Lora"; src: url("Lora-Variable.ttf") format("truetype"); font-weight: 400 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Lora"; src: url("Lora-Italic-Variable.ttf") format("truetype"); font-weight: 400 700; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Be Vietnam Pro"; src: url("BeVietnamPro-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Be Vietnam Pro"; src: url("BeVietnamPro-Medium.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Be Vietnam Pro"; src: url("BeVietnamPro-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Be Vietnam Pro"; src: url("BeVietnamPro-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "JetBrains Mono"; src: url("JetBrainsMono-Variable.ttf") format("truetype"); font-weight: 100 800; font-style: normal; font-display: swap; }
+    :root {
+      --paper: #F3EEE4;
+      --paper-2: #FBF8F2;
+      --ink: #14211C;
+      --muted: #5B6763;
+      --forest: #16382D;
+      --forest-2: #1F4C3E;
+      --mint: #8FD9C4;
+      --coral: #E8643C;
+      --coral-dark: #C74E28;
+      --line: rgba(20, 33, 28, .14);
+      --serif: "Lora", "Iowan Old Style", Georgia, "Times New Roman", serif;
+      --sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      background:
+        radial-gradient(1100px 520px at 85% -8%, rgba(143, 217, 196, .38), transparent 62%),
+        radial-gradient(820px 460px at -8% 34%, rgba(232, 100, 60, .14), transparent 60%),
+        var(--paper);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+
+    header.site {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 26px 0 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px; flex: none;
+      background: var(--forest); position: relative; overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+    }
+    .brand-mark::before {
+      content: ""; position: absolute; inset: 9px; border-radius: 50%;
+      border: 2px solid var(--mint);
+    }
+    .brand-mark::after {
+      content: ""; position: absolute; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--coral); left: 50%; top: 50%; transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 4px rgba(232, 100, 60, .25);
+    }
+    .brand-name { font-family: var(--serif); font-weight: 700; font-size: 22px; letter-spacing: -.01em; }
+    .brand-sub { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .top-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .top-links a {
+      text-decoration: none; font-size: 13.5px; font-weight: 600; padding: 8px 13px;
+      border-radius: 999px; border: 1px solid transparent; color: var(--ink);
+    }
+    .top-links a:hover { background: rgba(20, 33, 28, .06); }
+    .top-links a.ghost { border-color: var(--line); background: rgba(251, 248, 242, .7); }
+
+    .hero { padding: 46px 0 24px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--coral-dark); margin: 0 0 18px;
+    }
+    .eyebrow::before { content: ""; width: 26px; height: 2px; background: currentColor; border-radius: 2px; }
+    h1 {
+      font-family: var(--serif); font-weight: 700; letter-spacing: -.025em;
+      font-size: clamp(38px, 5.4vw, 66px); line-height: 1.04; margin: 0 0 20px;
+    }
+    h1 em { font-style: italic; color: var(--forest-2); }
+    .lede { font-size: clamp(16.5px, 1.6vw, 19px); color: #33413C; max-width: 34em; margin: 0 0 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+      font-weight: 700; font-size: 15.5px; padding: 14px 22px; border-radius: 999px;
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .btn-primary {
+      background: var(--coral); color: #fff;
+      box-shadow: 0 10px 24px -8px rgba(232, 100, 60, .65), inset 0 1px 0 rgba(255, 255, 255, .22);
+    }
+    .btn-primary:hover { background: var(--coral-dark); transform: translateY(-1px); }
+    .btn-secondary { background: transparent; color: var(--ink); border: 1px solid rgba(20, 33, 28, .28); }
+    .btn-secondary:hover { background: rgba(251, 248, 242, .8); transform: translateY(-1px); }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; color: var(--muted); }
+    .meta span { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #2E8B6E; box-shadow: 0 0 0 3px rgba(46, 139, 110, .16); flex: none; }
+
+    .hero-card {
+      background: var(--forest); color: #ECF5F0; border-radius: 26px; padding: 26px;
+      box-shadow: 0 30px 60px -34px rgba(15, 42, 33, .65), inset 0 1px 0 rgba(255, 255, 255, .07);
+      position: relative; overflow: hidden;
+    }
+    .hero-card::before {
+      content: ""; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+      background-size: 34px 34px; pointer-events: none;
+    }
+    .hero-card > * { position: relative; }
+    .hc-tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--mint); margin: 0 0 10px; }
+    .hc-title { font-family: var(--serif); font-size: 25px; line-height: 1.2; margin: 0 0 14px; color: #fff; }
+    .hc-rows { display: grid; gap: 10px; margin: 0 0 18px; padding: 0; list-style: none; }
+    .hc-rows li { display: flex; gap: 10px; font-size: 14px; color: #D5E6DE; line-height: 1.5; }
+    .hc-rows b { color: #fff; font-weight: 600; }
+    .num { font-family: var(--mono); font-size: 11px; color: var(--coral); flex: none; padding-top: 2px; width: 22px; }
+    .hc-foot { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 14px; }
+    .chip { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); color: #C9DED5; }
+
+    .shot {
+      margin: 34px 0 8px; background: var(--paper-2); border-radius: 28px; padding: 14px;
+      border: 1px solid var(--line); box-shadow: 0 34px 70px -42px rgba(15, 42, 33, .55);
+    }
+    .shot-bar { display: flex; align-items: center; gap: 8px; padding: 2px 8px 12px; }
+    .shot-bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(20, 33, 28, .16); display: block; }
+    .shot-url {
+      margin-left: 10px; flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; color: var(--muted);
+      background: rgba(20, 33, 28, .05); border-radius: 999px; padding: 6px 14px; text-align: center;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .shot img { display: block; width: 100%; height: auto; border-radius: 16px; }
+    .shot figcaption { font-size: 13px; color: var(--muted); padding: 12px 8px 2px; text-align: center; }
+
+    section.info { padding: 30px 0 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .grid-2 > * { min-width: 0; }
+    .card {
+      background: rgba(251, 248, 242, .8); border: 1px solid var(--line); border-radius: 22px; padding: 26px 26px 22px;
+    }
+    .card h2 { font-family: var(--serif); font-size: 23px; letter-spacing: -.01em; margin: 0 0 10px; }
+    .card p { margin: 0 0 12px; color: #33413C; font-size: 15px; }
+    .card p:last-child { margin-bottom: 0; }
+    .card ul { margin: 0; padding-left: 20px; color: #33413C; font-size: 15px; }
+    .card li { margin-bottom: 7px; }
+    .card li::marker { color: var(--coral); }
+    .kbd { font-family: var(--mono); font-size: 12.5px; background: rgba(20, 33, 28, .07); padding: 2px 7px; border-radius: 6px; }
+    .steps { counter-reset: s; list-style: none; padding: 0; margin: 4px 0 0; }
+    .steps li { position: relative; padding-left: 46px; margin-bottom: 14px; font-size: 15px; color: #33413C; }
+    .steps li::before {
+      counter-increment: s; content: counter(s, decimal-leading-zero);
+      position: absolute; left: 0; top: 0; font-family: var(--mono); font-size: 12px; font-weight: 700;
+      color: var(--coral-dark); background: rgba(232, 100, 60, .12); border-radius: 10px; padding: 5px 8px;
+    }
+    .steps b { color: var(--ink); }
+
+    .note-band {
+      margin: 34px 0 0; background: var(--forest); color: #E7F1EC; border-radius: 24px; padding: 28px 30px;
+      display: grid; grid-template-columns: 1fr auto; gap: 22px; align-items: center;
+    }
+    .note-band h2 { font-family: var(--serif); color: #fff; font-size: 24px; margin: 0 0 6px; }
+    .note-band p { margin: 0; color: #C9DED5; font-size: 14.5px; max-width: 46em; }
+    .note-band .btn-primary { white-space: nowrap; }
+
+    footer.site {
+      padding: 34px 0 46px; color: var(--muted); font-size: 13px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px;
+    }
+    footer.site a { color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(20, 33, 28, .25); }
+    footer.site a:hover { border-color: var(--coral); color: var(--coral-dark); }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 30px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .note-band { grid-template-columns: 1fr; }
+      .brand-sub { display: none; }
+    }
+    @media (max-width: 520px) {
+      .wrap { width: min(1120px, calc(100% - 28px)); }
+      .top-links a { padding: 7px 10px; font-size: 12.5px; }
+      .top-links a.ghost { display: none; }
+      .shot { padding: 10px; border-radius: 22px; }
+      .hero-card, .card { padding: 22px; }
+      .shot-url { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="site">
+      <a class="brand" href="#top" aria-label="FaceLens">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>
+          <span class="brand-name">FaceLens</span><br>
+          <span class="brand-sub">Lab 01 · AI System Design · 10E1</span>
+        </span>
+      </a>
+      <nav class="top-links" aria-label="Liên kết">
+        <a href="https://github.com/ArsaicGH/facelens-age-gender" target="_blank" rel="noopener">Mã nguồn GitHub</a>
+        <a class="ghost" href="https://facelens.streamlit.app/" target="_blank" rel="noopener">Mở ứng dụng ↗</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Ứng dụng web miễn phí · không cần cài đặt</p>
+          <h1>Đoán <em>tuổi</em> &amp; <em>giới tính</em> từ một khuôn mặt.</h1>
+          <p class="lede">
+            Tải ảnh lên hoặc chụp bằng webcam. FaceLens tìm từng khuôn mặt, vẽ khung,
+            rồi ước lượng tuổi và dự đoán giới tính ngay trên trình duyệt — không lưu ảnh của bạn.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://facelens.streamlit.app/" target="_blank" rel="noopener">
+              Mở FaceLens <span aria-hidden="true">↗</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/ArsaicGH/facelens-age-gender" target="_blank" rel="noopener">
+              Xem mã nguồn
+            </a>
+          </div>
+          <p class="meta">
+            <span><i class="dot" aria-hidden="true"></i> Chạy trực tuyến tại <strong>&nbsp;facelens.streamlit.app</strong></span>
+            <span>Ảnh chỉ xử lý trong phiên</span>
+          </p>
+        </div>
+
+        <aside class="hero-card" aria-label="Tóm tắt mô hình">
+          <p class="hc-tag">Bên trong FaceLens</p>
+          <p class="hc-title">Một mô hình mạnh,<br>không huấn luyện lại.</p>
+          <ul class="hc-rows">
+            <li><span class="num">01</span><span><b>Phát hiện khuôn mặt</b> bằng YuNet (OpenCV) — tối đa 6 khuôn mặt mỗi ảnh, mỗi mặt một khung riêng.</span></li>
+            <li><span class="num">02</span><span><b>FaceAge ClientScan</b> — DINOv3-ViT-L/16, đầu CORAL cho tuổi và softmax 2 lớp cho giới tính, chạy ONNX Runtime trên CPU.</span></li>
+            <li><span class="num">03</span><span><b>Không đoán bừa</b> — ảnh không có khuôn mặt sẽ được báo rõ; giới tính dưới 65% hiển thị “chưa chắc chắn”.</span></li>
+          </ul>
+          <div class="hc-foot">
+            <span class="chip">ONNX · CPU</span>
+            <span class="chip">ẢNH KHÔNG LƯU LẠI</span>
+            <span class="chip">JPG · PNG · WEBP</span>
+          </div>
+        </aside>
+      </section>
+
+      <figure class="shot">
+        <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span class="shot-url">https://facelens.streamlit.app/</span></div>
+        <img src="preview-1.jpg" width="1440" height="900" alt="Giao diện FaceLens với ảnh mẫu chân dung: khung khuôn mặt, Nam · 99,8% và ≈ 32 tuổi.">
+        <figcaption>Ảnh chụp thật từ ứng dụng: ảnh mẫu chân dung → Nam · 99,8%, ≈ 32 tuổi, khung 760×991 px.</figcaption>
+      </figure>
+
+      <section class="info" id="how">
+        <div class="grid-2">
+          <article class="card">
+            <h2>Ba bước để có kết quả</h2>
+            <ol class="steps">
+              <li><b>Đưa ảnh vào</b> — kéo thả, chọn tệp, dán <span class="kbd">Ctrl</span> + <span class="kbd">V</span>, thử ảnh mẫu, hoặc bật webcam để chụp.</li>
+              <li><b>Để FaceLens phân tích</b> — YuNet định vị khuôn mặt, FaceAge ClientScan ước lượng tuổi và dự đoán giới tính cho từng khuôn mặt.</li>
+              <li><b>Đọc kết quả</b> — khung và nhãn vẽ ngay trên ảnh, thẻ kết quả riêng cho từng mặt; có thể tải ảnh đã gắn nhãn về máy.</li>
+            </ol>
+          </article>
+          <article class="card">
+            <h2>Điều nên biết trước khi xem</h2>
+            <ul>
+              <li><b>Tuổi là ước lượng</b> (“≈”), không phải số đo chính xác — sai số thực tế thường vài tuổi, cao hơn khi mặt nghiêng, bị che, ảnh mờ hoặc thiếu sáng.</li>
+              <li><b>Xác suất giới tính</b> là độ tin cậy của mô hình phân loại 2 lớp, không phải sự chắc chắn tuyệt đối.</li>
+              <li><b>Quyền riêng tư:</b> ảnh được xử lý trong phiên phân tích và không được lưu lại trên máy chủ.</li>
+              <li><b>Chỉ là minh họa giáo dục</b> — không dùng để xác minh danh tính hay ra quyết định về một người.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="info" id="evidence">
+        <div class="grid-2">
+          <figure class="shot" style="margin:0;">
+            <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span class="shot-url">https://facelens.streamlit.app/ · ảnh thứ hai</span></div>
+            <img src="preview-2.jpg" width="1440" height="900" loading="lazy" alt="FaceLens phân tích ảnh Barack Obama: khung khuôn mặt, Nam · 100,0% và ≈ 49 tuổi.">
+            <figcaption>Barack Obama (khoảng 51 tuổi trong ảnh) → Nam · 100,0%, ≈ 49 tuổi — lệch 2 tuổi so với tuổi công khai.</figcaption>
+          </figure>
+          <article class="card">
+            <h2>Minh bạch về độ chính xác</h2>
+            <p>
+              FaceLens dùng sẵn mô hình <strong>FaceAge ClientScan</strong> của tác giả Trung Thanh Tran
+              (giấy phép Apache-2.0) và giữ đúng quy trình tiền xử lý gốc: khung mặt YuNet → đệm 10% mỗi cạnh
+              → resize 224×224 → chuẩn hóa ImageNet.
+            </p>
+            <p>
+              Theo báo cáo của tác giả mô hình: <strong>MAE 3,555 tuổi</strong> và <strong>CS@5 75,5%</strong> trên LAGENDA,
+              trung bình 8 bộ dữ liệu <strong>MAE 4,884 tuổi</strong>, giới tính <strong>97,75%</strong>.
+              Đây là số liệu tham chiếu của tác giả, không phải kết quả tự đo của nhóm.
+            </p>
+            <p>
+              Bài kiểm tra thật trên ứng dụng: 3 ảnh mẫu (chân dung, nhóm bạn, tĩnh vật), ảnh công khai,
+              webcam, 29/29 pytest và 24/24 kiểm thử trình duyệt tự động. Hạn chế đã biết: chưa căn chỉnh landmark
+              và model có thể bị lệch tuổi theo ảnh chụp đẹp, ánh sáng tốt.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="note-band">
+        <div>
+          <h2>Sẵn sàng thử? Chỉ cần một tấm ảnh.</h2>
+          <p>Ứng dụng chạy đầy đủ tại facelens.streamlit.app — mở bằng bất kỳ trình duyệt nào, không cần tải xuống hay cài đặt gì.</p>
+        </div>
+        <a class="btn btn-primary" href="https://facelens.streamlit.app/" target="_blank" rel="noopener">Mở FaceLens <span aria-hidden="true">↗</span></a>
+      </section>
+
+      <footer class="site">
+        <span>FaceLens · Lab 01, AI System Design · Nguyễn Hoàng, lớp 10E1 · Trang giới thiệu tĩnh trên Hugging Face Spaces.</span>
+        <span>
+          <a href="https://facelens.streamlit.app/" target="_blank" rel="noopener">Ứng dụng</a> ·
+          <a href="https://github.com/ArsaicGH/facelens-age-gender" target="_blank" rel="noopener">GitHub</a> ·
+          <a href="https://huggingface.co/TrungTran/faceage_ClientScan" target="_blank" rel="noopener">Model gốc</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
