@@ -1,0 +1,46 @@
+FaceLens — third-party notices
+================================
+
+FaceLens is a non-commercial student project (Lab 01, AI System Design).
+It builds on the following open resources; their licences and terms continue
+to apply to their respective parts.
+
+1. FaceAge ClientScan (age & gender model)
+   - Model: https://huggingface.co/TrungTran/faceage_ClientScan
+   - Code:  https://github.com/TrungThanhTran/faceage-ClientScan
+   - Author: Trung Thanh Tran (2026)
+   - Model card licence: Apache-2.0.
+   - Backbone: DINOv3-ViT-L/16 (Meta AI). DINOv3 model weights and derivatives
+     are subject to the DINOv3 License / Meta terms of use. Review those terms
+     before any use beyond this educational demo.
+   - The ONNX weights (~1.22 GB) are NOT redistributed in this repository;
+     the app downloads them from the Hugging Face Hub at runtime with the
+     operator's own token. Access to the model repository is gated.
+
+2. YuNet face detector
+   - File: models/face_detection_yunet_2023mar.onnx
+   - Source: https://huggingface.co/opencv/face_detection_yunet
+   - Part of the OpenCV model zoo; MIT licence (see OpenCV Zoo).
+
+3. Fonts (bundled locally under assets/fonts, SIL Open Font License 1.1)
+   - Be Vietnam Pro — © 2021 The Be Vietnam Pro Project Authors.
+   - Lora — © 2011 The Lora Project Authors.
+   - JetBrains Mono — © 2020 The JetBrains Mono Project Authors.
+
+4. Sample photographs (bundled under samples/, Unsplash License)
+   - samples/sample-portrait.jpg — Photo by Joseph Gonzalez on Unsplash.
+     Source: https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d
+   - samples/sample-group.jpg — Photo by Brooke Cagle on Unsplash
+     (https://unsplash.com/@brookecagle).
+     Source: https://images.unsplash.com/photo-1543269865-cbf427effbad
+   - samples/sample-stilllife.jpg — Photo by Igor Son on Unsplash.
+     Source: https://images.unsplash.com/photo-1501004318641-b39e6451bec6
+   Unsplash License: https://unsplash.com/license — photos are used as UI
+   samples for a non-commercial class demo; attribution is provided here and
+   in README.md. People shown in the samples are models and are not known to
+   be affiliated with FaceLens.
+
+5. Python packages
+   - FastAPI, Uvicorn, Starlette, ONNX Runtime, OpenCV, NumPy, Pillow,
+     huggingface_hub, python-multipart. Each is distributed under its own
+     open-source licence; see the installed package metadata.

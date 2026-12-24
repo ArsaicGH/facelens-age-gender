@@ -1,0 +1,13 @@
+{
+  "name": "facelens-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional browser E2E checks for FaceLens (Playwright Core + a locally installed Edge/Chrome).",
+  "scripts": {
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FaceLens — Đoán tuổi &amp; giới tính từ khuôn mặt</title>
+  <meta name="description" content="FaceLens tìm khuôn mặt trong ảnh rồi ước lượng tuổi và giới tính bằng mô hình FaceAge ClientScan. Minh bạch, có trách nhiệm, miễn phí sử dụng." />
+  <meta name="theme-color" content="#14211C" />
+  <meta property="og:title" content="FaceLens — Khuôn mặt, trong một khung hình" />
+  <meta property="og:description" content="Tải ảnh lên, xem từng khuôn mặt được phát hiện cùng ước lượng tuổi và giới tính. Một dự án Lab 01 môn AI System Design." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Bỏ qua phần giới thiệu</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="FaceLens — về đầu trang">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" role="presentation">
+            <rect width="40" height="40" rx="12" fill="#1D4B3C" />
+            <circle cx="20" cy="20" r="9.5" fill="none" stroke="#F4F0E8" stroke-width="2.2" />
+            <circle cx="20" cy="20" r="3.6" fill="#F4F0E8" />
+            <circle cx="27.2" cy="12.8" r="2.8" fill="#FF805C" />
+            <path d="M20 6.5v4.2M20 29.3v4.2M6.5 20h4.2M29.3 20h4.2" stroke="#F4F0E8" stroke-width="1.5" stroke-linecap="round" opacity=".55" />
+          </svg>
+        </span>
+        <span class="brand-name">FaceLens<span class="brand-dot">.</span></span>
+        <span class="brand-edition">LAB / 01</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Điều hướng chính">
+        <a href="#workspace">Bàn thí nghiệm</a>
+        <a href="#how">Cách hoạt động</a>
+        <a href="#notes">Lưu ý</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="model-status" id="modelStatus" data-state="loading" role="status" aria-live="polite" title="Đang kiểm tra mô hình AI">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="modelStatusText">Đang khởi động</span>
+        </span>
+        <a class="ghost-link" href="https://github.com/ArsaicGH/facelens-age-gender" target="_blank" rel="noopener noreferrer">
+          GitHub
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============================== HERO ============================== -->
+    <section class="hero container" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="eyebrow">Lab 01 · Age &amp; Gender Estimation</p>
+        <h1 id="heroTitle">Khuôn mặt, trong một <em>khung hình.</em></h1>
+        <p class="hero-lead">Tải lên một bức ảnh. FaceLens tìm từng khuôn mặt rồi ước lượng tuổi và giới tính bằng mô hình FaceAge ClientScan — nhanh, rõ ràng và có trách nhiệm.</p>
+        <dl class="hero-meta">
+          <div class="meta-item">
+            <dt>Mô hình</dt>
+            <dd>FaceAge ClientScan</dd>
+          </div>
+          <div class="meta-item">
+            <dt>Backbone</dt>
+            <dd>DINOv3-ViT-L/16</dd>
+          </div>
+          <div class="meta-item">
+            <dt>Suy luận</dt>
+            <dd>ONNX · CPU</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <svg class="lens-graphic" viewBox="0 0 360 360" role="presentation">
+          <defs>
+            <radialGradient id="lensCore" cx="36%" cy="30%" r="78%">
+              <stop offset="0%" stop-color="#3C7B63" />
+              <stop offset="55%" stop-color="#1D4B3C" />
+              <stop offset="100%" stop-color="#0F2A21" />
+            </radialGradient>
+          </defs>
+          <circle cx="180" cy="180" r="166" fill="none" stroke="#14211C" stroke-opacity=".16" />
+          <g class="orbit-slow">
+            <circle cx="180" cy="180" r="150" fill="none" stroke="#14211C" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="2 9" stroke-linecap="round" />
+          </g>
+          <g class="orbit-reverse">
+            <circle cx="180" cy="180" r="134" fill="none" stroke="#E8643C" stroke-opacity=".8" stroke-width="2" stroke-dasharray="120 722" stroke-linecap="round" />
+          </g>
+          <path d="M180 6v34M180 320v34M6 180h34M320 180h34" stroke="#14211C" stroke-opacity=".45" stroke-width="1.4" stroke-linecap="round" />
+          <circle cx="180" cy="180" r="118" fill="none" stroke="#14211C" stroke-opacity=".22" />
+          <circle cx="180" cy="180" r="84" fill="none" stroke="#14211C" stroke-opacity=".18" />
+          <circle cx="180" cy="180" r="74" fill="url(#lensCore)" />
+          <circle cx="180" cy="180" r="58" fill="none" stroke="#F4F0E8" stroke-opacity=".44" stroke-width="1.2" />
+          <circle cx="180" cy="180" r="38" fill="none" stroke="#F4F0E8" stroke-opacity=".72" stroke-width="1.5" />
+          <circle cx="180" cy="180" r="17" fill="#FF805C" />
+          <circle cx="180" cy="180" r="5.5" fill="#F4F0E8" />
+          <circle cx="207" cy="153" r="9" fill="#F4F0E8" fill-opacity=".85" />
+          <circle cx="209" cy="151" r="4" fill="#6FD6BE" />
+          <path d="M48 74v-14h14M312 74V60h-14M48 286v14h14M312 286v14h-14" fill="none" stroke="#14211C" stroke-opacity=".7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="specimen-tag tag-a">DINOv3 · 307M</span>
+        <span class="specimen-tag tag-b">CORAL · 100 ngưỡng</span>
+      </div>
+    </section>
+
+    <!-- ============================ WORKSPACE =========================== -->
+    <section class="workspace container" id="workspace" aria-labelledby="workspaceTitle">
+      <div class="section-head">
+        <div class="section-title-wrap">
+          <span class="section-index" aria-hidden="true">01</span>
+          <h2 id="workspaceTitle">Bàn thí nghiệm</h2>
+        </div>
+        <p class="privacy-note">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.2" y="8.8" width="11.6" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M7 8.8V6.6a3 3 0 0 1 6 0v2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><circle cx="10" cy="12.8" r="1.2" fill="currentColor" /></svg>
+          Ảnh chỉ xử lý trong phiên, không lưu lại.
+        </p>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Input panel -->
+        <article class="panel input-panel" aria-labelledby="inputTitle">
+          <header class="panel-head">
+            <div class="panel-heading">
+              <span class="panel-step">Bước 01</span>
+              <h3 id="inputTitle">Ảnh đầu vào</h3>
+            </div>
+            <span class="format-chip">JPG · PNG · WEBP</span>
+          </header>
+
+          <div class="input-body">
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" class="visually-hidden" accept="image/jpeg,image/png,image/webp" tabindex="-1" />
+              <div class="dropzone-empty" id="dropEmpty">
+                <span class="upload-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.2-1.7A1.5 1.5 0 0 1 10.1 3.7h3.8a1.5 1.5 0 0 1 1.2.6L16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><circle cx="12" cy="12.3" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M12 3.5v2.3M9.3 3.5h5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                </span>
+                <p class="drop-title">Kéo thả ảnh vào đây</p>
+                <p class="drop-sub" id="dropHint">hoặc dán ảnh bằng <kbd>Ctrl</kbd> + <kbd>V</kbd></p>
+                <div class="drop-actions">
+                  <button type="button" class="btn btn-primary" id="pickFileBtn">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13.5V4.2M6.5 7.5 10 4l3.5 3.5M4.5 12.5v2.2A1.8 1.8 0 0 0 6.3 16.5h7.4a1.8 1.8 0 0 0 1.8-1.8v-2.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    Chọn ảnh từ máy
+                  </button>
+                  <button type="button" class="btn btn-ghost-dark" id="webcamOpenBtn">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="5.3" width="9.4" height="9.4" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="m12.2 8.6 4-2.2a.6.6 0 0 1 .9.5v6.2a.6.6 0 0 1-.9.5l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                    Mở webcam
+                  </button>
+                </div>
+                <p class="drop-limit">Tối đa 12 MB · Ảnh được thu nhỏ trước khi gửi</p>
+              </div>
+
+              <div class="dropzone-preview" id="dropPreview" hidden>
+                <img id="previewImage" alt="Ảnh đầu vào đã chọn" />
+                <div class="preview-topbar">
+                  <span class="file-chip"><span id="fileName">photo.jpg</span></span>
+                  <button type="button" class="icon-btn" id="clearImageBtn" aria-label="Xóa ảnh đã chọn">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                  </button>
+                </div>
+                <div class="preview-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+
+            <div class="preview-toolbar" id="previewToolbar" hidden>
+              <button type="button" class="btn btn-primary btn-block" id="analyzeAgainBtn">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-1.9-4.5M16.2 3.8v3.4h-3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                Phân tích lại
+              </button>
+              <button type="button" class="btn btn-text" id="changeImageBtn">Đổi ảnh</button>
+              <button type="button" class="btn btn-text" id="webcamChangeBtn">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="5.3" width="9.4" height="9.4" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="m12.2 8.6 4-2.2a.6.6 0 0 1 .9.5v6.2a.6.6 0 0 1-.9.5l-4-2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                Webcam
+              </button>
+            </div>
+
+            <div class="samples">
+              <div class="samples-head">
+                <span>Hoặc thử ảnh mẫu</span>
+                <span class="samples-hint">Bấm để phân tích ngay</span>
+              </div>
+              <div class="sample-list" role="group" aria-label="Ảnh mẫu có sẵn">
+                <button type="button" class="sample-card" data-sample="sample-portrait.jpg" aria-pressed="false">
+                  <span class="sample-thumb"><img src="/samples/sample-portrait.jpg" alt="" width="144" height="144" /></span>
+                  <span class="sample-info"><strong>Chân dung</strong><small>1 khuôn mặt</small></span>
+                </button>
+                <button type="button" class="sample-card" data-sample="sample-group.jpg" aria-pressed="false">
+                  <span class="sample-thumb"><img src="/samples/sample-group.jpg" alt="" width="144" height="144" /></span>
+                  <span class="sample-info"><strong>Nhóm bạn</strong><small>Nhiều khuôn mặt</small></span>
+                </button>
+                <button type="button" class="sample-card" data-sample="sample-stilllife.jpg" aria-pressed="false">
+                  <span class="sample-thumb"><img src="/samples/sample-stilllife.jpg" alt="" width="144" height="144" /></span>
+                  <span class="sample-info"><strong>Tĩnh vật</strong><small>Không có mặt</small></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Result panel -->
+        <article class="panel result-panel" id="resultPanel" aria-labelledby="resultTitle" data-state="empty">
+          <header class="panel-head result-head">
+            <div class="panel-heading">
+              <span class="panel-step">Bước 02</span>
+              <h3 id="resultTitle">Kết quả phân tích</h3>
+            </div>
+            <span class="result-status" id="resultStatus" data-tone="idle" role="status" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="resultStatusText">Chờ ảnh</span>
+            </span>
+          </header>
+          <div class="result-body" id="resultBody">
+            <div class="result-empty" id="resultEmpty">
+              <svg class="empty-graphic" viewBox="0 0 260 176" aria-hidden="true">
+                <rect x="24" y="18" width="212" height="140" rx="16" fill="rgba(253,248,238,.035)" stroke="rgba(253,248,238,.15)" stroke-width="1.2" />
+                <path d="M24 46V34a16 16 0 0 1 16-16h14M206 18h14a16 16 0 0 1 16 16v12M236 130v12a16 16 0 0 1-16 16h-14M54 158H40a16 16 0 0 1-16-16v-12" fill="none" stroke="#FF8A66" stroke-width="2.4" stroke-linecap="round" />
+                <rect x="68" y="42" width="124" height="92" rx="8" fill="none" stroke="rgba(253,248,238,.3)" stroke-width="1.3" stroke-dasharray="3 7" stroke-linecap="round" />
+                <circle cx="130" cy="88" r="37" fill="rgba(111,214,190,.07)" stroke="#6FD6BE" stroke-width="1.5" />
+                <circle cx="130" cy="88" r="24" fill="none" stroke="rgba(253,248,238,.55)" stroke-width="1.2" />
+                <path d="M130 37v14M130 125v14M79 88h14M167 88h14" stroke="#FF8A66" stroke-width="2.2" stroke-linecap="round" />
+                <circle cx="130" cy="88" r="6" fill="#FF8A66" />
+                <circle cx="152" cy="66" r="9" fill="rgba(253,248,238,.92)" />
+                <circle cx="154.5" cy="63.5" r="3.6" fill="#6FD6BE" />
+                <path d="M46 140h28M186 140h28" stroke="rgba(253,248,238,.24)" stroke-width="1.2" stroke-linecap="round" />
+              </svg>
+              <h4>Kết quả sẽ hiện ở đây</h4>
+              <p class="empty-lead">Chọn một ảnh có khuôn mặt để bắt đầu. FaceLens sẽ vẽ khung, đánh số từng khuôn mặt và ghi rõ tuổi, giới tính dự đoán.</p>
+              <ol class="empty-steps" aria-label="Ba bước sử dụng">
+                <li><span class="step-number">01</span><span>Chọn ảnh</span></li>
+                <li><span class="step-number">02</span><span>AI tìm khuôn mặt</span></li>
+                <li><span class="step-number">03</span><span>Đọc kết quả</span></li>
+              </ol>
+              <p class="empty-note">Tuổi là ước lượng, không phải số đo chính xác.</p>
+            </div>
+          </div>
+          <footer class="result-foot">
+            <span>FaceAge ClientScan · DINOv3-ViT-L/16</span>
+            <span>YuNet · CPU</span>
+          </footer>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================== PIPELINE ========================== -->
+    <section class="how container" id="how" aria-labelledby="howTitle">
+      <div class="section-head">
+        <div class="section-title-wrap">
+          <span class="section-index" aria-hidden="true">02</span>
+          <h2 id="howTitle">Từ pixel đến dự đoán</h2>
+        </div>
+        <p class="section-kicker">Ba lớp xử lý, một mục tiêu: biết mô hình đang “nhìn” gì.</p>
+      </div>
+
+      <div class="pipeline">
+        <article class="pipeline-card">
+          <div class="pipe-top">
+            <span class="pipe-num">01</span>
+            <span class="pipe-tag">Phát hiện</span>
+          </div>
+          <h3>Tìm khuôn mặt</h3>
+          <p>YuNet quét ảnh và trả về tọa độ kèm độ tin cậy cho từng khuôn mặt. Nếu không tìm thấy khuôn mặt nào, app dừng và báo rõ — không đoán bừa trên toàn ảnh.</p>
+          <div class="pipe-foot"><span class="pipe-dot"></span>Tối đa 6 khuôn mặt mỗi lượt</div>
+        </article>
+        <article class="pipeline-card">
+          <div class="pipe-top">
+            <span class="pipe-num">02</span>
+            <span class="pipe-tag">Hồi quy</span>
+          </div>
+          <h3>Ước lượng tuổi</h3>
+          <p>Khuôn mặt được đệm 10%, đưa về 224×224 và chuẩn hóa ImageNet. DINOv3-ViT-L/16 cùng đầu CORAL 100 ngưỡng cho ra một giá trị tuổi liên tục.</p>
+          <div class="pipe-foot"><span class="pipe-dot"></span>MAE 3,555 · LAGENDA 84k*</div>
+        </article>
+        <article class="pipeline-card">
+          <div class="pipe-top">
+            <span class="pipe-num">03</span>
+            <span class="pipe-tag">Phân loại</span>
+          </div>
+          <h3>Phân loại giới tính</h3>
+          <p>Một đầu softmax hai lớp trả về xác suất cho “Nữ” hoặc “Nam”. App hiển thị kèm phần trăm tin cậy và cảnh báo khi xác suất dưới 65%.</p>
+          <div class="pipe-foot"><span class="pipe-dot"></span>97,75% · LAGENDA 84k*</div>
+        </article>
+      </div>
+      <p class="benchmark-note">* Số liệu do tác giả FaceAge ClientScan công bố trên bộ LAGENDA 84k; là kết quả tham khảo, không phải cam kết cho mọi bức ảnh hay mọi nhóm người.</p>
+    </section>
+
+    <!-- =============================== NOTES ============================ -->
+    <section class="notes container" id="notes" aria-labelledby="notesTitle">
+      <div class="notes-card">
+        <div class="notes-left">
+          <p class="eyebrow eyebrow-light">Đọc kết quả có trách nhiệm</p>
+          <h2 id="notesTitle">Một con số,<br /><em>không phải phán quyết.</em></h2>
+        </div>
+        <div class="notes-right">
+          <p>Tuổi là <strong>ước lượng từ ngoại hình</strong>, có thể lệch vài năm hoặc nhiều hơn khi ảnh mờ, thiếu sáng, khuôn mặt nghiêng hay bị che. Đừng dùng kết quả để xác minh tuổi, tuyển dụng hay đưa ra quyết định về một người.</p>
+          <p>Giới tính ở đây là dự đoán nhị phân của mô hình từ đặc điểm khuôn mặt, <strong>không phản ánh bản dạng giới</strong>. Mô hình cũng có thể sai với khuôn mặt trẻ em, người lớn tuổi hoặc ngoài phân bố dữ liệu huấn luyện.</p>
+          <ul class="note-chips" aria-label="Cam kết và giới hạn">
+            <li>Ảnh không được lưu lại</li>
+            <li>Không gửi bên thứ ba</li>
+            <li>Chỉ dùng cho mục đích học tập</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================== FOOTER ============================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark brand-mark--small" aria-hidden="true">
+          <svg viewBox="0 0 40 40" role="presentation">
+            <rect width="40" height="40" rx="12" fill="#1D4B3C" />
+            <circle cx="20" cy="20" r="9.5" fill="none" stroke="#F4F0E8" stroke-width="2.2" />
+            <circle cx="20" cy="20" r="3.6" fill="#F4F0E8" />
+            <circle cx="27.2" cy="12.8" r="2.8" fill="#FF805C" />
+          </svg>
+        </span>
+        <div>
+          <strong>FaceLens</strong>
+          <span>Lab 01 · AI System Design</span>
+        </div>
+      </div>
+      <p class="footer-note">Backend FastAPI + ONNX Runtime · Model FaceAge ClientScan (DINOv3-ViT-L/16) · Phát hiện khuôn mặt YuNet.</p>
+      <nav class="footer-links" aria-label="Liên kết ngoài">
+        <a href="https://github.com/ArsaicGH/facelens-age-gender" target="_blank" rel="noopener noreferrer">Mã nguồn</a>
+        <a href="https://huggingface.co/TrungTran/faceage_ClientScan" target="_blank" rel="noopener noreferrer">Model card</a>
+        <a href="https://github.com/TrungThanhTran/faceage-ClientScan" target="_blank" rel="noopener noreferrer">FaceAge</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Webcam dialog -->
+  <dialog class="webcam-dialog" id="webcamDialog" aria-labelledby="webcamTitle">
+    <div class="webcam-shell">
+      <header class="webcam-head">
+        <div class="panel-heading">
+          <span class="panel-step">Webcam</span>
+          <h3 id="webcamTitle">Chụp ảnh trực tiếp</h3>
+        </div>
+        <button type="button" class="icon-btn icon-btn--paper" id="webcamCloseBtn" aria-label="Đóng webcam">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+        </button>
+      </header>
+      <div class="webcam-stage">
+        <video id="webcamVideo" autoplay playsinline muted></video>
+        <div class="webcam-guide" aria-hidden="true">
+          <span class="guide-corner gc-1"></span><span class="guide-corner gc-2"></span><span class="guide-corner gc-3"></span><span class="guide-corner gc-4"></span>
+          <span class="guide-oval"></span>
+          <span class="guide-cross"></span>
+        </div>
+        <div class="webcam-message" id="webcamMessage" role="alert" hidden></div>
+      </div>
+      <p class="webcam-hint" id="webcamHint">Căn khuôn mặt vào giữa khung, giữ máy ổn định rồi bấm chụp. Ảnh sẽ được phân tích ngay sau đó.</p>
+      <div class="webcam-actions">
+        <button type="button" class="btn btn-primary" id="webcamCaptureBtn" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h1.2l1.1-1.6c.28-.4.74-.65 1.23-.65h.94c.49 0 .95.24 1.23.65L13.3 5h.2A2.5 2.5 0 0 1 16 7.5v5A2.5 2.5 0 0 1 13.5 15h-7A2.5 2.5 0 0 1 4 12.5v-5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><circle cx="10" cy="10" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+          Chụp &amp; phân tích
+        </button>
+        <button type="button" class="btn btn-ghost-dark" id="webcamCancelBtn">Đóng</button>
+      </div>
+      <p class="webcam-privacy">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.2" y="8.8" width="11.6" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M7 8.8V6.6a3 3 0 0 1 6 0v2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+        Webcam chỉ hoạt động trên thiết bị của bạn. Khung hình không được ghi lại hay lưu trữ.
+      </p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.4" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M10 6.4v4.2M10 13.4v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+    <span id="toastText"></span>
+  </div>
+  <div class="visually-hidden" id="srAnnouncer" role="status" aria-live="polite"></div>
+  <noscript>
+    <div class="noscript">FaceLens cần JavaScript để phân tích ảnh. Hãy bật JavaScript rồi tải lại trang.</div>
+  </noscript>
+  <script src="/assets/js/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Local Python environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node (only used for optional browser E2E tests)
+node_modules/
+package-lock.json
+
+# Local secrets & model weights
+.env
+.env.*
+*.onnx
+!models/face_detection_yunet_2023mar.onnx
+*.onnx.gz
+
+# Working files & local QA output
+docs/local-shots/
+docs/test-output/
+tests/screenshots/
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
