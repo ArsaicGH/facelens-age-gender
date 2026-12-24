@@ -184,3 +184,35 @@ def test_plain_health_alias(client):
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_platform_health_probes(client):
+    for path in ("/kaithhealth", "/kaithheathcheck"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.json() == {"status": "ok"}
+
+
+def test_cors_allows_static_space_origin(client):
+    origin = "https://arsaic-facelens.hf.space"
+    response = client.get("/api/health", headers={"Origin": origin})
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == origin
+
+    preflight = client.options(
+        "/api/analyze",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers.get("access-control-allow-origin") == origin
+    assert "POST" in preflight.headers.get("access-control-allow-methods", "")
+
+
+def test_cors_rejects_unknown_origin(client):
+    response = client.get("/api/health", headers={"Origin": "https://evil.example"})
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") is None

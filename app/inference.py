@@ -20,6 +20,7 @@ import logging
 import math
 import os
 import re
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
@@ -185,6 +186,44 @@ def start_loading(*, force: bool = False) -> None:
         _loader_thread.start()
 
 
+def _resolve_local_model_path() -> Path | None:
+    """Resolve FACEAGE_MODEL_PATH against the CWD first, then the project root."""
+    if not LOCAL_MODEL_PATH:
+        return None
+    candidate = Path(LOCAL_MODEL_PATH).expanduser()
+    if candidate.is_file():
+        return candidate
+    if not candidate.is_absolute():
+        project_relative = BASE_DIR / candidate
+        if project_relative.is_file():
+            return project_relative
+    return None
+
+
+def _prepare_hf_cache() -> None:
+    """Point huggingface_hub at a writable cache directory.
+
+    Managed platforms (Leapcell, some PaaS sandboxes) make everything except
+    /tmp read-only. If no explicit HF_HOME/HF_HUB_CACHE is configured and the
+    home cache is not writable, fall back to the system temporary directory.
+    """
+    if os.getenv("HF_HOME") or os.getenv("HF_HUB_CACHE"):
+        return
+    home_cache = Path.home() / ".cache"
+    try:
+        home_cache.mkdir(parents=True, exist_ok=True)
+        probe = home_cache / ".facelens-write-test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "facelens-hf"
+        try:
+            fallback.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return
+        os.environ["HF_HOME"] = str(fallback)
+
+
 def _load_worker() -> None:
     started = time.perf_counter()
     try:
@@ -210,12 +249,14 @@ def _load_worker() -> None:
         _state.stage = "Đang tải mô hình FaceAge ClientScan…"
 
         onnx_path: str | None = None
-        if LOCAL_MODEL_PATH and Path(LOCAL_MODEL_PATH).is_file():
-            onnx_path = LOCAL_MODEL_PATH
+        local_model = _resolve_local_model_path()
+        if local_model is not None:
+            onnx_path = str(local_model)
         else:
             try:
                 from huggingface_hub import hf_hub_download
 
+                _prepare_hf_cache()
                 onnx_path = hf_hub_download(
                     repo_id=MODEL_REPO,
                     filename=MODEL_FILE,

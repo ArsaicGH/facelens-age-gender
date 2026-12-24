@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -33,6 +34,20 @@ INDEX_FILE = BASE_DIR / "index.html"
 
 MAX_UPLOAD_BYTES = int(os.getenv("FACELENS_MAX_UPLOAD_BYTES", str(16 * 1024 * 1024)))
 EAGER_LOAD = os.getenv("FACELENS_EAGER_LOAD", "1") != "0"
+
+# Browser origins allowed to call the API cross-origin. Same-origin requests
+# (the default single-service deployment) do not need CORS at all; these are
+# for the static Hugging Face Space front-end and local static previews.
+DEFAULT_ALLOWED_ORIGINS = (
+    "https://arsaic-facelens.hf.space,"
+    "http://127.0.0.1:8000,http://localhost:8000,"
+    "http://127.0.0.1:4173,http://localhost:4173"
+)
+ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FACELENS_ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
+    if origin.strip()
+]
 
 
 def _configure_logging() -> None:
@@ -96,11 +111,23 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("Content-Security-Policy", CSP_POLICY)
     response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
     path = request.url.path
-    if path.startswith("/api/"):
+    if path.startswith("/api/") or path in {"/health", "/kaithhealth", "/kaithheathcheck"}:
         response.headers["Cache-Control"] = "no-store"
     elif path == "/" or path.endswith(".html"):
         response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+# Added after the headers middleware so CORS is the outermost layer and its
+# headers are present on error responses too (including 400/413/500).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept"],
+    allow_credentials=False,
+    max_age=600,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -153,6 +180,13 @@ def health() -> dict:
 def health_alias() -> dict:
     """Plain /health alias for generic probes and uptime monitors."""
     return inference.health_snapshot()
+
+
+@app.get("/kaithhealth", include_in_schema=False)
+@app.get("/kaithheathcheck", include_in_schema=False)
+def platform_health() -> dict:
+    """Minimal liveness probe used by Leapcell's container gateway."""
+    return {"status": "ok"}
 
 
 async def _read_upload(file: UploadFile) -> bytes:

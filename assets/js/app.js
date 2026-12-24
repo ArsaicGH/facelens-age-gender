@@ -6,6 +6,11 @@
   // Configuration & constants
   // -------------------------------------------------------------------------
 
+  // Same-origin by default. A static deployment can point at a separate API
+  // origin through window.FACELENS_API_BASE (see assets/js/config.js).
+  const API_BASE = String(window.FACELENS_API_BASE || '').replace(/\/+$/, '');
+  const apiUrl = (path) => `${API_BASE}${path}`;
+
   const MAX_INPUT_BYTES = 12 * 1024 * 1024;
   const MAX_SIDE = 1600;
   const JPEG_QUALITY = 0.92;
@@ -182,7 +187,7 @@
   async function refreshHealth() {
     window.clearTimeout(state.healthTimer);
     try {
-      const response = await fetch('/api/health', {
+      const response = await fetch(apiUrl('/api/health'), {
         headers: { Accept: 'application/json' },
         cache: 'no-store',
       });
@@ -547,7 +552,7 @@
     form.append('file', state.file, state.file.name || 'image.jpg');
 
     try {
-      const response = await fetch('/api/analyze', {
+      const response = await fetch(apiUrl('/api/analyze'), {
         method: 'POST',
         body: form,
         signal: controller.signal,
