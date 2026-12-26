@@ -7,7 +7,7 @@
 **Trang giới thiệu (Hugging Face Static Space):** https://huggingface.co/spaces/Arsaic/facelens  
 **Mã nguồn:** https://github.com/ArsaicGH/facelens-age-gender
 
-![Giao diện FaceLens khi phân tích ảnh mẫu](docs/screenshots/hero.png)
+![Giao diện FaceLens khi phân tích ảnh mẫu của đề bài](docs/screenshots/hero.png)
 
 ## Điểm nổi bật
 
@@ -22,12 +22,12 @@
 
 ## Ảnh chụp màn hình thật
 
-| Hình 1 — ảnh mẫu “Chân dung” | Hình 2 — Barack Obama (khoảng 51 tuổi trong ảnh) |
+| Hình 1 — ảnh mẫu của đề bài | Hình 2 — Barack Obama (khoảng 51 tuổi trong ảnh) |
 | --- | --- |
-| ![Ảnh mẫu](docs/screenshots/hinh1-trang-chu.png) | ![Obama](docs/screenshots/hinh2-obama.png) |
-| Nam · 99,8% · ≈ 32 tuổi · khung 760×991 px · 1,0 giây | Nam · 100,0% · ≈ 49 tuổi · khung 820×577 px · 0,9 giây (lệch 2 tuổi) |
+| ![Ảnh mẫu của đề bài](docs/screenshots/hinh1-anh-mau.png) | ![Obama](docs/screenshots/hinh2-obama.png) |
+| Nữ · 99,9% · ≈ 37 tuổi · khung 897×907 px · 0,9 giây | Nam · 100,0% · ≈ 49 tuổi · khung 820×577 px · 0,9 giây (lệch 2 tuổi) |
 
-Hai ảnh được chụp từ bản đang chạy tại https://facelens.streamlit.app/ ngày 24/12/2026 (chỉ ẩn thanh công cụ và huy hiệu của nền tảng Streamlit, không sửa nội dung kết quả).
+Hai ảnh được chụp từ bản đang chạy tại https://facelens.streamlit.app/ (Hình 1 ngày 26/12/2026, Hình 2 ngày 24/12/2026; chỉ ẩn thanh công cụ và huy hiệu của nền tảng Streamlit, không sửa nội dung kết quả).
 
 ## Cách hoạt động
 
@@ -221,7 +221,7 @@ npm install
 npm run test:e2e                       # kiểm tra http://127.0.0.1:8000
 ```
 
-Bản Streamlit đã được kiểm thử thêm bằng Playwright: tải tệp, ảnh mẫu, ảnh nhóm, ảnh không có mặt, xử lý lỗi, bố cục mobile, hộp thoại webcam (camera giả lập) và kiểm tra trực tiếp trên bản live.
+Bản Streamlit đã được kiểm thử thêm bằng Playwright: tải tệp, ảnh mẫu của đề, ảnh có sẵn trong app, ảnh nhóm, ảnh không có mặt, xử lý lỗi, bố cục mobile, hộp thoại webcam (camera giả lập) và kiểm tra trực tiếp trên bản live.
 
 ## Triển khai
 
